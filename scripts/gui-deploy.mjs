@@ -737,7 +737,7 @@ async function handleDeploy(req, res) {
     if (!databaseId) {
       const createRes = await runWranglerStream(["d1", "create", dbName], log);
       const combined = `${createRes.stdout}\n${createRes.stderr}`;
-      const m = combined.match(/database_id\s*=\s*"([0-9a-f-]+)"/i);
+      const m = combined.match(/["']?database_id["']?\s*[:=]\s*["']([0-9a-f-]+)["']/i);
       if (createRes.status !== 0 || !m) {
         log("✗ 创建 D1 数据库失败\n");
         emit({ done: true, ok: false });

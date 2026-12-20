@@ -79,7 +79,7 @@ function findOrCreateD1Database(dbName) {
 
   const createRes = runWrangler(["d1", "create", dbName], { capture: true });
   const combined = `${createRes.stdout || ""}\n${createRes.stderr || ""}`;
-  const m = combined.match(/database_id\s*=\s*"([0-9a-f-]+)"/i);
+  const m = combined.match(/["']?database_id["']?\s*[:=]\s*["']([0-9a-f-]+)["']/i);
   if (createRes.status !== 0 || !m) {
     console.error("创建 D1 数据库失败：\n", combined);
     process.exit(1);
