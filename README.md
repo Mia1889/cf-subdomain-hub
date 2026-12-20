@@ -1,11 +1,11 @@
 # cf-gitee-subdomain
 
-基于 **Cloudflare Workers + D1 + Gitee OAuth** 的零服务器、大陆直连友好的二级域名自助分发平台。
+基于 **Cloudflare Workers + D1** 的零服务器二级域名自助分发平台，支持 **Gitee / GitHub / Discord** 多平台 OAuth 登录（每个平台均为可选，至少启用一个）。
 
 ## 特性
 
-- **免 VPS 全托管**：纯 Cloudflare Workers + D1 边缘架构，零外部 CDN/字体依赖，大陆直连打开即用。
-- **Gitee OAuth 登录**：内置 CSRF `state` 防护，Session 令牌仅以 SHA-256 哈希存储于 D1。
+- **免 VPS 全托管**：纯 Cloudflare Workers + D1 边缘架构，零外部 CDN/字体依赖，访问飞快。
+- **多平台登录（按需开启）**：支持 **Gitee**、**GitHub**、**Discord**，只需设置对应平台的 `CLIENT_ID` / `CLIENT_SECRET` 即可自动显示对应登录按钮（至少配置一个）。
 - **默认 1 额度 + 合规即生效**：新用户默认 `1` 个免费额度，合规前缀提交后直接同步 Cloudflare DNS（也可切换为全量人工审核模式）。
 - **每日签到扩容**：按北京时间（UTC+8）统计，累计签到每满 `15` 天自动 `+1` 额度，带进度条展示。
 - **额外额度申请与审核**：用户可填写理由申请 `+1` 额度，管理员后台一键批准或驳回。
@@ -27,69 +27,49 @@ npm run quick-deploy
 ```
 
 交互式脚本 `scripts/deploy.mjs` 会自动帮你完成：
-1. 检查并引导登录 Cloudflare (`wrangler login`)
-2. 自动创建（或复用）D1 数据库并初始化 `schema.sql`
-3. 自动生成本地 `wrangler.toml`（已加入 `.gitignore`，不会误提交你的个人域名配置）
-4. 自动部署 Worker 并绑定自定义域名（如 `dns.example.com`）
-5. **自动识别 Zone ID**，并引导写入 `CF_API_TOKEN`、`GITEE_CLIENT_ID`、`GITEE_CLIENT_SECRET`
-6. 打印最终访问地址与需要填入 Gitee 的回调地址
+1. 选择要启用的登录方式（Gitee / GitHub / Discord，**至少选 1 个**）
+2. 检查并引导登录 Cloudflare (`wrangler login`)
+3. 自动创建（或复用）D1 数据库并初始化 `schema.sql`
+4. 自动生成本地 `wrangler.toml`（已加入 `.gitignore`，不会误提交你的个人域名配置）
+5. 自动部署 Worker 并绑定自定义域名（如 `dns.example.com`）
+6. **自动识别 Zone ID**，并引导写入 Cloudflare Token 与已选平台的 OAuth 密钥
+7. 打印最终访问地址与各平台对应的回调地址
 
 ---
 
-## 提前准备的两个凭证
+## 各平台 OAuth 回调地址
 
-### 1. Cloudflare API Token（最小权限）
-进入 Cloudflare 控制台 → 右上角头像 → **我的个人资料** → **API 令牌** → **创建令牌** → **编辑区域 DNS**：
+把下面的 `dns.你的域名` 替换成你自己的面板域名：
+
+| 平台 | 回调地址 | 需要的 Secret |
+| :--- | :--- | :--- |
+| **Gitee** | `https://dns.你的域名/auth/gitee/callback` | `GITEE_CLIENT_ID`、`GITEE_CLIENT_SECRET` |
+| **GitHub** | `https://dns.你的域名/auth/github/callback` | `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET` |
+| **Discord** | `https://dns.你的域名/auth/discord/callback` | `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET` |
+
+管理员识别字段（在 `wrangler.toml` 的 `[vars]` 中按需填写，不用的留空即可）：
+- `ADMIN_GITEE_LOGINS`：Gitee 用户名
+- `ADMIN_GITHUB_LOGINS`：GitHub 用户名
+- `ADMIN_DISCORD_LOGINS`：Discord 用户名或数字 ID
+
+### Cloudflare API Token（最小权限）
+Cloudflare 控制台 → 右上角头像 → **我的个人资料** → **API 令牌** → **创建令牌** → **编辑区域 DNS**：
 - 权限：`区域` → `DNS` → `编辑`
 - 区域资源：`特定区域` → 选择你的目标域名
 - IP 过滤：保持**允许所有 IP 地址**
 
-### 2. Gitee OAuth 应用
-登录 Gitee → **设置** → **第三方应用** → **创建应用**：
-- **应用主页**：`https://dns.你的域名`
-- **应用回调地址**：`https://dns.你的域名/auth/gitee/callback`
-- **权限**：勾选 `user_info`
-
 ---
 
-## 手动部署（可选）
+## 已有旧版本数据库升级
+
+如果你之前已经部署了仅支持 Gitee 的版本，拉取最新代码后执行：
 
 ```bash
-cp wrangler.example.toml wrangler.toml
-# 修改 wrangler.toml 中的 ROOT_DOMAIN、routes、ADMIN_GITEE_LOGINS 等字段
-
-npm install
-npx wrangler login
-npx wrangler d1 create subdomain-db
-# 将输出的 database_id 填入 wrangler.toml
-
-npm run db:init:remote
+npx wrangler d1 execute <你的数据库名> --remote --file=./migrations/002_multi_oauth.sql
 npm run deploy
-
-npx wrangler secret put CF_ZONE_ID
-npx wrangler secret put CF_API_TOKEN
-npx wrangler secret put GITEE_CLIENT_ID
-npx wrangler secret put GITEE_CLIENT_SECRET
 ```
 
----
-
-## 目录结构
-
-```text
-├── scripts/deploy.mjs          # 一键交互式部署脚本
-├── migrations/                 # 已有 D1 数据库增量迁移 SQL
-├── src/
-│   ├── index.ts                # 路由、Gitee OAuth、签到、额度与管理 API
-│   ├── cloudflare.ts           # Cloudflare DNS v4 API 封装
-│   ├── validation.ts           # 前缀黑名单、敏感词与记录值校验
-│   ├── crypto.ts               # 随机令牌与 SHA-256
-│   ├── types.ts                # TypeScript 类型定义
-│   └── ui.ts                   # 零外部依赖响应式前端 + SVG Favicon
-├── schema.sql                  # D1 完整建表语句
-├── wrangler.example.toml       # 公开配置模板（wrangler.toml 已被 gitignore）
-└── package.json
-```
+如需新增 GitHub 或 Discord 登录，再运行 `npx wrangler secret put` 添加对应的 `CLIENT_ID` / `CLIENT_SECRET` 即可自动出现在登录页。
 
 ---
 

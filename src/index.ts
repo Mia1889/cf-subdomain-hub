@@ -4,7 +4,15 @@ import {
   updateCfDnsRecord,
 } from "./cloudflare";
 import { randomHex, sha256Hex } from "./crypto";
-import { Env, SubdomainRow, SubdomainStatus, UserRow } from "./types";
+import {
+  buildAuthorizeUrl,
+  exchangeCodeAndFetchProfile,
+  getEnabledProviders,
+  getProviderCredentials,
+  getProviderLabel,
+  isOAuthProvider,
+} from "./oauth";
+import { Env, OAuthProvider, SubdomainRow, SubdomainStatus, UserRow } from "./types";
 import { renderFaviconSvg, renderHomePage } from "./ui";
 import {
   normalizePrefix,
@@ -16,20 +24,6 @@ import {
 const SESSION_COOKIE = "sd_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const OAUTH_STATE_TTL_SECONDS = 60 * 10; // 10 minutes
-
-interface GiteeTokenResponse {
-  access_token?: string;
-  error?: string;
-  error_description?: string;
-}
-
-interface GiteeUserResponse {
-  id: number;
-  login: string;
-  name?: string;
-  avatar_url?: string;
-  email?: string | null;
-}
 
 function jsonResponse(
   data: unknown,
@@ -98,8 +92,18 @@ function getBeijingDateString(): string {
 }
 
 function isAdminUser(env: Env, user: UserRow): boolean {
-  const admins = parseCsvSet(env.ADMIN_GITEE_LOGINS);
-  return admins.has(user.gitee_login.toLowerCase());
+  const provider = user.provider || "gitee";
+  const login = (user.gitee_login || "").toLowerCase();
+  const uid = (user.provider_user_id || "").toLowerCase();
+
+  if (provider === "github") {
+    return parseCsvSet(env.ADMIN_GITHUB_LOGINS).has(login);
+  }
+  if (provider === "discord") {
+    const discordAdmins = parseCsvSet(env.ADMIN_DISCORD_LOGINS);
+    return discordAdmins.has(login) || (uid !== "" && discordAdmins.has(uid));
+  }
+  return parseCsvSet(env.ADMIN_GITEE_LOGINS).has(login);
 }
 
 function getEffectiveQuota(env: Env, user: UserRow): number {
@@ -109,9 +113,9 @@ function getEffectiveQuota(env: Env, user: UserRow): number {
   return getDefaultMaxDomains(env) + (user.bonus_domains ?? 0);
 }
 
-function getRedirectUri(request: Request): string {
+function getRedirectUri(request: Request, provider: OAuthProvider): string {
   const url = new URL(request.url);
-  return `${url.origin}/auth/gitee/callback`;
+  return `${url.origin}/auth/${provider}/callback`;
 }
 
 function authErrorRedirect(request: Request, message: string): Response {
@@ -163,34 +167,53 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   }
 }
 
-async function handleGiteeLogin(request: Request, env: Env): Promise<Response> {
-  if (!env.GITEE_CLIENT_ID || !env.GITEE_CLIENT_SECRET) {
-    return authErrorRedirect(request, "站点尚未配置 Gitee OAuth 密钥，请联系管理员");
+async function handleOAuthLogin(
+  request: Request,
+  env: Env,
+  provider: OAuthProvider
+): Promise<Response> {
+  const creds = getProviderCredentials(env, provider);
+  if (!creds) {
+    return authErrorRedirect(
+      request,
+      `站点尚未启用 ${getProviderLabel(provider)} 登录，请选择其他方式`
+    );
   }
 
   await cleanupExpiredAuth(env);
 
   const state = randomHex(16);
   const expiresAt = Math.floor(Date.now() / 1000) + OAUTH_STATE_TTL_SECONDS;
-  await env.DB.prepare("INSERT INTO oauth_states (state, expires_at) VALUES (?, ?)")
-    .bind(state, expiresAt)
+  await env.DB.prepare(
+    "INSERT INTO oauth_states (state, provider, expires_at) VALUES (?, ?, ?)"
+  )
+    .bind(state, provider, expiresAt)
     .run();
 
-  const authUrl = new URL("https://gitee.com/oauth/authorize");
-  authUrl.searchParams.set("client_id", env.GITEE_CLIENT_ID);
-  authUrl.searchParams.set("redirect_uri", getRedirectUri(request));
-  authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("scope", "user_info");
-  authUrl.searchParams.set("state", state);
+  const authUrl = buildAuthorizeUrl(
+    provider,
+    creds.clientId,
+    getRedirectUri(request, provider),
+    state
+  );
 
-  return Response.redirect(authUrl.toString(), 302);
+  return Response.redirect(authUrl, 302);
 }
 
-async function handleGiteeCallback(request: Request, env: Env): Promise<Response> {
+async function handleOAuthCallback(
+  request: Request,
+  env: Env,
+  provider: OAuthProvider
+): Promise<Response> {
+  const label = getProviderLabel(provider);
+  const creds = getProviderCredentials(env, provider);
+  if (!creds) {
+    return authErrorRedirect(request, `站点尚未启用 ${label} 登录`);
+  }
+
   const url = new URL(request.url);
-  const errorParam = url.searchParams.get("error");
-  if (errorParam) {
-    return authErrorRedirect(request, "已取消 Gitee 授权登录");
+  if (url.searchParams.get("error")) {
+    return authErrorRedirect(request, `已取消 ${label} 授权登录`);
   }
 
   const code = url.searchParams.get("code");
@@ -201,82 +224,74 @@ async function handleGiteeCallback(request: Request, env: Env): Promise<Response
 
   const now = Math.floor(Date.now() / 1000);
   const stateRow = await env.DB.prepare(
-    "SELECT state, expires_at FROM oauth_states WHERE state = ?"
+    "SELECT state, provider, expires_at FROM oauth_states WHERE state = ?"
   )
     .bind(state)
-    .first<{ state: string; expires_at: number }>();
+    .first<{ state: string; provider: string; expires_at: number }>();
 
-  if (!stateRow || stateRow.expires_at <= now) {
-    return authErrorRedirect(request, "登录请求已过期，请重新点击登录");
+  if (!stateRow || stateRow.expires_at <= now || stateRow.provider !== provider) {
+    return authErrorRedirect(request, "登录请求已过期或平台不匹配，请重新登录");
   }
 
   // Single-use state
   await env.DB.prepare("DELETE FROM oauth_states WHERE state = ?").bind(state).run();
 
-  // Exchange authorization code for access token
-  const tokenRes = await fetch("https://gitee.com/oauth/token", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Accept: "application/json",
-    },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
+  let profile;
+  try {
+    profile = await exchangeCodeAndFetchProfile(
+      provider,
       code,
-      client_id: env.GITEE_CLIENT_ID,
-      client_secret: env.GITEE_CLIENT_SECRET,
-      redirect_uri: getRedirectUri(request),
-    }).toString(),
-  });
-
-  if (!tokenRes.ok) {
-    return authErrorRedirect(request, "获取 Gitee 令牌失败，请检查回调地址与密钥配置");
-  }
-
-  const tokenData = (await tokenRes.json()) as GiteeTokenResponse;
-  if (!tokenData.access_token) {
-    return authErrorRedirect(
-      request,
-      tokenData.error_description || "Gitee 授权令牌无效"
+      getRedirectUri(request, provider),
+      creds.clientId,
+      creds.clientSecret
     );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : `${label} 登录失败`;
+    return authErrorRedirect(request, msg);
   }
 
-  // Fetch Gitee user profile
-  const profileRes = await fetch(
-    `https://gitee.com/api/v5/user?access_token=${encodeURIComponent(tokenData.access_token)}`,
-    { headers: { Accept: "application/json" } }
-  );
-  if (!profileRes.ok) {
-    return authErrorRedirect(request, "获取 Gitee 用户信息失败");
-  }
-
-  const profile = (await profileRes.json()) as GiteeUserResponse;
-  if (!profile?.id || !profile?.login) {
-    return authErrorRedirect(request, "Gitee 用户数据异常");
-  }
-
-  // Upsert user in D1
-  await env.DB.prepare(
-    `INSERT INTO users (gitee_id, gitee_login, name, avatar_url, email, updated_at)
-     VALUES (?, ?, ?, ?, ?, datetime('now'))
-     ON CONFLICT(gitee_id) DO UPDATE SET
-       gitee_login = excluded.gitee_login,
-       name = excluded.name,
-       avatar_url = excluded.avatar_url,
-       email = excluded.email,
-       updated_at = datetime('now')`
+  // Upsert user by (provider, provider_user_id)
+  const existing = await env.DB.prepare(
+    "SELECT * FROM users WHERE provider = ? AND provider_user_id = ?"
   )
-    .bind(
-      profile.id,
-      profile.login,
-      profile.name ?? profile.login,
-      profile.avatar_url ?? "",
-      profile.email ?? ""
-    )
-    .run();
+    .bind(profile.provider, profile.providerUserId)
+    .first<UserRow>();
 
-  const user = await env.DB.prepare("SELECT * FROM users WHERE gitee_id = ?")
-    .bind(profile.id)
+  if (existing) {
+    await env.DB.prepare(
+      `UPDATE users
+       SET gitee_login = ?, name = ?, avatar_url = ?, email = ?, updated_at = datetime('now')
+       WHERE id = ?`
+    )
+      .bind(
+        profile.username,
+        profile.name,
+        profile.avatarUrl,
+        profile.email,
+        existing.id
+      )
+      .run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO users (gitee_id, gitee_login, provider, provider_user_id, name, avatar_url, email, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+    )
+      .bind(
+        profile.legacyNumericId,
+        profile.username,
+        profile.provider,
+        profile.providerUserId,
+        profile.name,
+        profile.avatarUrl,
+        profile.email
+      )
+      .run();
+  }
+
+  const user = await env.DB.prepare(
+    "SELECT * FROM users WHERE provider = ? AND provider_user_id = ?"
+  )
+    .bind(profile.provider, profile.providerUserId)
     .first<UserRow>();
 
   if (!user) {
@@ -330,6 +345,7 @@ async function handleMe(request: Request, env: Env): Promise<Response> {
     require_approval: isRequireApproval(env),
     default_max_domains: getDefaultMaxDomains(env),
     checkin_target: checkinTarget,
+    providers: getEnabledProviders(env),
   };
 
   const user = await getCurrentUser(request, env);
@@ -352,6 +368,7 @@ async function handleMe(request: Request, env: Env): Promise<Response> {
     config,
     user: {
       id: user.id,
+      provider: user.provider || "gitee",
       gitee_id: user.gitee_id,
       gitee_login: user.gitee_login,
       name: user.name,
@@ -479,7 +496,7 @@ async function handleAdminListQuotaRequests(
   if (auth.response) return auth.response;
 
   const { results } = await env.DB.prepare(
-    `SELECT q.*, u.gitee_login, u.name AS user_name, u.bonus_domains, u.checkin_days, u.max_domains
+    `SELECT q.*, u.provider, u.gitee_login, u.name AS user_name, u.bonus_domains, u.checkin_days, u.max_domains
      FROM quota_requests q
      INNER JOIN users u ON u.id = q.user_id
      ORDER BY CASE q.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, q.id DESC
@@ -830,7 +847,7 @@ async function handleAdminListSubdomains(
   const validStatuses = new Set(["pending", "active", "rejected"]);
 
   let query = `
-    SELECT s.*, u.gitee_login, u.name AS user_name, u.avatar_url
+    SELECT s.*, u.provider, u.gitee_login, u.name AS user_name, u.avatar_url
     FROM subdomains s
     INNER JOIN users u ON u.id = s.user_id
   `;
@@ -949,7 +966,7 @@ async function handleAdminListUsers(
   if (auth.response) return auth.response;
 
   const { results } = await env.DB.prepare(
-    `SELECT u.id, u.gitee_id, u.gitee_login, u.name, u.avatar_url, u.is_banned, u.max_domains, u.bonus_domains, u.checkin_days, u.created_at,
+    `SELECT u.id, u.provider, u.gitee_id, u.gitee_login, u.name, u.avatar_url, u.is_banned, u.max_domains, u.bonus_domains, u.checkin_days, u.created_at,
             (SELECT COUNT(*) FROM subdomains s WHERE s.user_id = u.id AND s.status IN ('pending', 'active')) AS used_count
      FROM users u
      ORDER BY u.id DESC
@@ -1080,12 +1097,14 @@ export default {
         return jsonResponse({ ok: true });
       }
 
-      // Gitee OAuth routes
-      if (pathname === "/auth/gitee" && method === "GET") {
-        return await handleGiteeLogin(request, env);
+      // Multi-provider OAuth routes (gitee / github / discord)
+      const authLoginMatch = pathname.match(/^\/auth\/([a-z]+)$/);
+      if (authLoginMatch && method === "GET" && isOAuthProvider(authLoginMatch[1])) {
+        return await handleOAuthLogin(request, env, authLoginMatch[1]);
       }
-      if (pathname === "/auth/gitee/callback" && method === "GET") {
-        return await handleGiteeCallback(request, env);
+      const authCbMatch = pathname.match(/^\/auth\/([a-z]+)\/callback$/);
+      if (authCbMatch && method === "GET" && isOAuthProvider(authCbMatch[1])) {
+        return await handleOAuthCallback(request, env, authCbMatch[1]);
       }
       if (pathname === "/api/logout" && method === "POST") {
         return await handleLogout(request, env);

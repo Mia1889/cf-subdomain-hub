@@ -16,14 +16,13 @@ const DEFAULT_SENSITIVE =
   "admin,root,login,signin,signup,verify,secure,account,password,passwd,oauth,sso,official,support,kefu,service,billing,invoice,wallet,crypto,btc,eth,usdt,bank,pay,alipay,wechat,weixin,tenpay,taobao,tmall,jd,pdd,baidu,tencent,alibaba,aliyun,bytedance,douyin,bilibili,xiaomi,huawei,google,apple,icloud,microsoft,office,github,gitee,gitlab,cloudflare,paypal,stripe,amazon,meta,facebook,openai,chatgpt,gov,police,china,cpc,casino,gamble,bet,lottery,porn,sex,xxx,nude,av,adult,drug,hack,phish,crack,spam";
 
 function runWrangler(args, opts = {}) {
-  const res = spawnSync(npxBin, ["wrangler", ...args], {
+  return spawnSync(npxBin, ["wrangler", ...args], {
     cwd,
     encoding: "utf8",
     stdio: opts.capture ? "pipe" : "inherit",
     input: opts.input,
     shell: isWin,
   });
-  return res;
 }
 
 function slugifyDomain(domain) {
@@ -74,7 +73,7 @@ function findOrCreateD1Database(dbName) {
         return found.uuid;
       }
     } catch {
-      // fall through to create
+      // fall through
     }
   }
 
@@ -104,9 +103,10 @@ function putSecret(name, value) {
 async function main() {
   const rl = readline.createInterface({ input, output });
   try {
-    console.log("==============================================");
-    console.log("  Cloudflare Workers 二级域名分发 · 一键部署");
-    console.log("==============================================\n");
+    console.log("==================================================");
+    console.log("  Cloudflare Workers 二级域名分发 · 一键部署向导");
+    console.log("  支持 Gitee / GitHub / Discord 登录（至少选 1 个）");
+    console.log("==================================================\n");
 
     const ask = async (label, fallback = "") => {
       const suffix = fallback ? ` (默认: ${fallback})` : "";
@@ -114,7 +114,17 @@ async function main() {
       return ans || fallback;
     };
 
-    const rootDomain = (await ask("1. 主域名（已在 Cloudflare 托管，如 example.com）")).toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const askYesNo = async (label, defaultYes = false) => {
+      const hint = defaultYes ? "Y/n" : "y/N";
+      const ans = (await rl.question(`${label} [${hint}]: `)).trim().toLowerCase();
+      if (!ans) return defaultYes;
+      return ans === "y" || ans === "yes";
+    };
+
+    const rootDomain = (await ask("1. 主域名（已在 Cloudflare 托管，如 example.com）"))
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/\/.*$/, "");
     if (!rootDomain || !rootDomain.includes(".")) {
       console.error("主域名格式不正确，请重新运行。");
       process.exit(1);
@@ -125,14 +135,26 @@ async function main() {
     const workerName = await ask("3. Worker 名称", `subdomain-${slug}`);
     const dbName = await ask("4. D1 数据库名称", `subdomain-db-${slug}`);
     const siteName = await ask("5. 站点标题", "二级域名分发平台");
-    const adminGitee = await ask("6. 管理员 Gitee 用户名（多个用英文逗号分隔）");
-    if (!adminGitee) {
-      console.error("请至少填写一个管理员 Gitee 用户名。");
+    const maxDomains = await ask("6. 新用户默认免费额度", "1");
+    const checkinDays = await ask("7. 累计签到多少天自动 +1 额度", "15");
+    const requireApproval =
+      (await ask("8. 是否全量人工审核 (false=合规即生效 / true=全审)", "false")).toLowerCase() === "true"
+        ? "true"
+        : "false";
+
+    console.log("\n9. 选择要启用的登录方式（至少启用 1 个）：");
+    const enableGitee = await askYesNo("   启用 Gitee 登录？", true);
+    const enableGithub = await askYesNo("   启用 GitHub 登录？", false);
+    const enableDiscord = await askYesNo("   启用 Discord 登录？", false);
+
+    if (!enableGitee && !enableGithub && !enableDiscord) {
+      console.error("错误：至少需要启用一种登录方式（Gitee / GitHub / Discord）。");
       process.exit(1);
     }
-    const maxDomains = await ask("7. 新用户默认免费额度", "1");
-    const checkinDays = await ask("8. 累计签到多少天自动 +1 额度", "15");
-    const requireApproval = (await ask("9. 是否全量人工审核 (false=合规即生效 / true=全审)", "false")).toLowerCase() === "true" ? "true" : "false";
+
+    const adminGitee = enableGitee ? await ask("   管理员 Gitee 用户名（逗号分隔，可留空）") : "";
+    const adminGithub = enableGithub ? await ask("   管理员 GitHub 用户名（逗号分隔，可留空）") : "";
+    const adminDiscord = enableDiscord ? await ask("   管理员 Discord 用户名或 ID（逗号分隔，可留空）") : "";
 
     console.log("\n[1/5] 检查 Cloudflare Wrangler 登录状态...");
     const whoRes = runWrangler(["whoami"], { capture: true });
@@ -169,6 +191,8 @@ MAX_DOMAINS_PER_USER = "${maxDomains}"
 CHECKIN_DAYS_FOR_BONUS = "${checkinDays}"
 REQUIRE_APPROVAL = "${requireApproval}"
 ADMIN_GITEE_LOGINS = "${adminGitee}"
+ADMIN_GITHUB_LOGINS = "${adminGithub}"
+ADMIN_DISCORD_LOGINS = "${adminDiscord}"
 RESERVED_PREFIXES = "${DEFAULT_RESERVED}"
 SENSITIVE_KEYWORDS = "${DEFAULT_SENSITIVE}"
 `;
@@ -196,19 +220,38 @@ SENSITIVE_KEYWORDS = "${DEFAULT_SENSITIVE}"
     }
     const zoneId = await ask("Cloudflare Zone ID", detectedZoneId || "");
     const cfApiToken = await ask("Cloudflare API Token（仅需目标域名 Zone:DNS:Edit 权限，留空可稍后设置）");
-    const giteeClientId = await ask("Gitee OAuth Client ID（留空可稍后设置）");
-    const giteeClientSecret = await ask("Gitee OAuth Client Secret（留空可稍后设置）");
-
     if (zoneId) putSecret("CF_ZONE_ID", zoneId);
     if (cfApiToken) putSecret("CF_API_TOKEN", cfApiToken);
-    if (giteeClientId) putSecret("GITEE_CLIENT_ID", giteeClientId);
-    if (giteeClientSecret) putSecret("GITEE_CLIENT_SECRET", giteeClientSecret);
 
-    console.log("\n==============================================");
+    const callbacks = [];
+    if (enableGitee) {
+      const id = await ask("Gitee Client ID（留空可稍后设置）");
+      const secret = await ask("Gitee Client Secret（留空可稍后设置）");
+      if (id) putSecret("GITEE_CLIENT_ID", id);
+      if (secret) putSecret("GITEE_CLIENT_SECRET", secret);
+      callbacks.push(`  - Gitee:   https://${panelDomain}/auth/gitee/callback`);
+    }
+    if (enableGithub) {
+      const id = await ask("GitHub Client ID（留空可稍后设置）");
+      const secret = await ask("GitHub Client Secret（留空可稍后设置）");
+      if (id) putSecret("GITHUB_CLIENT_ID", id);
+      if (secret) putSecret("GITHUB_CLIENT_SECRET", secret);
+      callbacks.push(`  - GitHub:  https://${panelDomain}/auth/github/callback`);
+    }
+    if (enableDiscord) {
+      const id = await ask("Discord Client ID（留空可稍后设置）");
+      const secret = await ask("Discord Client Secret（留空可稍后设置）");
+      if (id) putSecret("DISCORD_CLIENT_ID", id);
+      if (secret) putSecret("DISCORD_CLIENT_SECRET", secret);
+      callbacks.push(`  - Discord: https://${panelDomain}/auth/discord/callback`);
+    }
+
+    console.log("\n==================================================");
     console.log("  🎉 部署完成！");
     console.log(`  访问地址：https://${panelDomain}`);
-    console.log(`  Gitee OAuth 回调地址：https://${panelDomain}/auth/gitee/callback`);
-    console.log("==============================================\n");
+    console.log("  请在对应平台填入以下 OAuth 回调地址：");
+    for (const line of callbacks) console.log(line);
+    console.log("==================================================\n");
   } finally {
     rl.close();
   }

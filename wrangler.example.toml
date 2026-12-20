@@ -29,8 +29,10 @@ CHECKIN_DAYS_FOR_BONUS = "15"
 # "false" = 合规前缀提交后立即生效（敏感/保留前缀自动拦截）；"true" = 全部人工审核
 REQUIRE_APPROVAL = "false"
 
-# 管理员的 Gitee 用户名（login，区分大小写不敏感），多个用英文逗号分隔
+# 管理员账号（按对应登录方式填写，多个用英文逗号分隔，不启用可留空）
 ADMIN_GITEE_LOGINS = "your_gitee_username"
+ADMIN_GITHUB_LOGINS = ""
+ADMIN_DISCORD_LOGINS = ""
 
 # 保留子域名前缀（精确匹配，禁止普通用户注册）
 RESERVED_PREFIXES = "www,api,admin,mail,smtp,pop,imap,ftp,ssh,cdn,static,assets,img,auth,login,dns,ns,ns1,ns2,blog,docs,status,m,wap,app,dev,test,staging,localhost,root,system,support,help,about,vip,shop,pay,web,cloud,panel,console,portal"
@@ -39,7 +41,10 @@ RESERVED_PREFIXES = "www,api,admin,mail,smtp,pop,imap,ftp,ssh,cdn,static,assets,
 SENSITIVE_KEYWORDS = "admin,root,login,signin,signup,verify,secure,account,password,passwd,oauth,sso,official,support,kefu,service,billing,invoice,wallet,crypto,btc,eth,usdt,bank,pay,alipay,wechat,weixin,tenpay,taobao,tmall,jd,pdd,baidu,tencent,alibaba,aliyun,bytedance,douyin,bilibili,xiaomi,huawei,google,apple,icloud,microsoft,office,github,gitee,gitlab,cloudflare,paypal,stripe,amazon,meta,facebook,openai,chatgpt,gov,police,china,cpc,casino,gamble,bet,lottery,porn,sex,xxx,nude,av,adult,drug,hack,phish,crack,spam"
 
 # 敏感信息请勿写在这里，运行 `npm run quick-deploy` 或 `npx wrangler secret put <NAME>` 设置：
-# - CF_API_TOKEN         (Cloudflare API Token，仅需目标域名 Zone:DNS:Edit 权限)
-# - CF_ZONE_ID           (Cloudflare 域名的 Zone ID，在域名概述页右侧可见)
-# - GITEE_CLIENT_ID      (Gitee OAuth 应用的 Client ID)
-# - GITEE_CLIENT_SECRET  (Gitee OAuth 应用的 Client Secret)
+# 必填：
+# - CF_API_TOKEN           (Cloudflare API Token，仅需目标域名 Zone:DNS:Edit 权限)
+# - CF_ZONE_ID             (Cloudflare 域名的 Zone ID，在域名概述页右侧可见)
+# 登录方式（Gitee / GitHub / Discord 均为可选，但至少配置一组）：
+# - GITEE_CLIENT_ID / GITEE_CLIENT_SECRET
+# - GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
+# - DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET

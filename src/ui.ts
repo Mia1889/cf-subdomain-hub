@@ -312,16 +312,49 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       border-color: var(--accent);
     }
     .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-    .btn-gitee {
-      background: var(--gitee);
-      color: #fff;
-      border-color: var(--gitee);
+    .login-providers {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      max-width: 280px;
+    }
+    .btn-provider {
+      width: 100%;
       height: 42px;
-      padding: 0 20px;
+      padding: 0 18px;
       font-size: 14px;
       font-weight: 500;
+      color: #fff;
+      justify-content: center;
+    }
+    .btn-gitee {
+      background: var(--gitee);
+      border-color: var(--gitee);
     }
     .btn-gitee:hover { background: var(--gitee-hover); border-color: var(--gitee-hover); }
+    .btn-github {
+      background: #18181b;
+      border-color: #18181b;
+    }
+    .btn-github:hover { background: #27272a; border-color: #27272a; }
+    .btn-discord {
+      background: #5865f2;
+      border-color: #5865f2;
+    }
+    .btn-discord:hover { background: #4752c4; border-color: #4752c4; }
+    .provider-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      border: 1px solid var(--line);
+      background: var(--surface-subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
     .btn-ghost {
       border-color: transparent;
       background: transparent;
@@ -844,15 +877,10 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
           </div>
           <h1>为你的项目领一个<br />简洁的二级域名</h1>
           <p class="hero-desc">
-            解析记录直接托管于 Cloudflare DNS。使用 Gitee 账号即可登录申请，支持 A、AAAA、CNAME 与 TXT 记录，国内网络直连访问。
+            解析记录直接托管于 Cloudflare DNS。支持 A、AAAA、CNAME 与 TXT 记录，可使用站点已启用的第三方账号快速登录。
           </p>
           <div class="login-actions">
-            <a class="btn btn-gitee" href="/auth/gitee">
-              <svg width="16" height="16" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
-                <path d="M512 1024C229.222 1024 0 794.778 0 512S229.222 0 512 0s512 229.222 512 512-229.222 512-512 512z m259.149-568.883h-290.74a25.293 25.293 0 0 0-25.292 25.293l-0.026 63.206c0 13.952 11.315 25.293 25.267 25.293h177.024c13.978 0 25.293 11.315 25.293 25.267v12.646a75.853 75.853 0 0 1-75.853 75.853h-240.23a25.293 25.293 0 0 1-25.267-25.293V417.203a75.853 75.853 0 0 1 75.827-75.853h353.946a25.293 25.293 0 0 0 25.267-25.292l0.077-63.207a25.293 25.293 0 0 0-25.268-25.293H417.152a189.62 189.62 0 0 0-189.62 189.645V771.15c0 13.977 11.316 25.293 25.294 25.293h372.94a170.65 170.65 0 0 0 170.65-170.65V480.384a25.293 25.293 0 0 0-25.293-25.267z"></path>
-              </svg>
-              <span>使用 Gitee 登录</span>
-            </a>
+            <div class="login-providers" id="loginProviders"></div>
             <span class="login-note">仅读取公开账号信息</span>
           </div>
           <div class="hero-specs">
@@ -1107,7 +1135,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
             <table>
               <thead>
                 <tr>
-                  <th>Gitee 账号</th>
+                  <th>账号</th>
                   <th>已用 / 配额</th>
                   <th>签到</th>
                   <th>状态</th>
@@ -1133,7 +1161,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
 
   <script>
     const state = {
-      config: { root_domain: "${safeDomain}", require_approval: false, default_max_domains: 1, checkin_target: 15 },
+      config: { root_domain: "${safeDomain}", require_approval: false, default_max_domains: 1, checkin_target: 15, providers: [] },
       user: null,
       mySubdomains: [],
       myQuotaRequests: [],
@@ -1142,6 +1170,37 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       adminUsers: [],
       toastTimer: null
     };
+
+    const PROVIDER_META = {
+      gitee: {
+        label: "使用 Gitee 登录",
+        cls: "btn-gitee",
+        icon: '<svg width="16" height="16" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true"><path d="M512 1024C229.222 1024 0 794.778 0 512S229.222 0 512 0s512 229.222 512 512-229.222 512-512 512z m259.149-568.883h-290.74a25.293 25.293 0 0 0-25.292 25.293l-0.026 63.206c0 13.952 11.315 25.293 25.267 25.293h177.024c13.978 0 25.293 11.315 25.293 25.267v12.646a75.853 75.853 0 0 1-75.853 75.853h-240.23a25.293 25.293 0 0 1-25.267-25.293V417.203a75.853 75.853 0 0 1 75.827-75.853h353.946a25.293 25.293 0 0 0 25.267-25.292l0.077-63.207a25.293 25.293 0 0 0-25.268-25.293H417.152a189.62 189.62 0 0 0-189.62 189.645V771.15c0 13.977 11.316 25.293 25.294 25.293h372.94a170.65 170.65 0 0 0 170.65-170.65V480.384a25.293 25.293 0 0 0-25.293-25.267z"></path></svg>'
+      },
+      github: {
+        label: "使用 GitHub 登录",
+        cls: "btn-github",
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.05 11.05 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.8 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.76-.01 3.14 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"></path></svg>'
+      },
+      discord: {
+        label: "使用 Discord 登录",
+        cls: "btn-discord",
+        icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.32 4.37a19.79 19.79 0 0 0-4.88-1.52.07.07 0 0 0-.08.04c-.21.37-.44.86-.61 1.25a18.27 18.27 0 0 0-5.49 0 12.64 12.64 0 0 0-.62-1.25.08.08 0 0 0-.08-.04A19.74 19.74 0 0 0 3.68 4.37a.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 5.99 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.11 13.11 13.11 0 0 1-1.87-.9.08.08 0 0 1-.01-.13c.13-.09.25-.19.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01c.12.1.25.2.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.11c.36.7.77 1.37 1.22 2a.08.08 0 0 0 .08.03 19.84 19.84 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.68-3.55-13.66a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.98 0c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"></path></svg>'
+      }
+    };
+
+    function renderLoginProviders() {
+      const box = $("loginProviders");
+      const list = (state.config.providers || []).filter((p) => PROVIDER_META[p]);
+      if (!list.length) {
+        box.innerHTML = '<div class="sub-muted" style="color:var(--err);">站点尚未配置任何登录方式，请联系管理员。</div>';
+        return;
+      }
+      box.innerHTML = list.map((p) => {
+        const m = PROVIDER_META[p];
+        return '<a class="btn btn-provider ' + m.cls + '" href="/auth/' + p + '">' + m.icon + '<span>' + m.label + '</span></a>';
+      }).join("");
+    }
 
     const $ = (id) => document.getElementById(id);
 
@@ -1274,7 +1333,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       tbody.innerHTML = state.adminSubdomains.map((r) => {
         const full = esc(r.prefix + "." + state.config.root_domain);
         return '<tr>'
-          + '<td class="cell-primary" data-label="域名"><div class="mono mono-nowrap" style="font-weight:600;">' + full + '</div><div class="sub-muted">' + esc(r.user_name || r.gitee_login) + ' (@' + esc(r.gitee_login) + ')</div></td>'
+          + '<td class="cell-primary" data-label="域名"><div class="mono mono-nowrap" style="font-weight:600;">' + full + '</div><div class="sub-muted">' + esc(r.user_name || r.gitee_login) + ' (@' + esc(r.gitee_login) + ')<span class="provider-tag">' + esc(r.provider || "gitee") + '</span></div></td>'
           + '<td data-label="申请人" style="white-space:nowrap;">' + esc(r.user_name || r.gitee_login) + '</td>'
           + '<td data-label="解析目标"><span class="type-tag">' + esc(r.record_type) + '</span> <span class="mono mono-nowrap">' + esc(r.record_value) + '</span>' + (r.proxied ? ' <span class="sub-muted">(代理)</span>' : '') + '</td>'
           + '<td data-label="备注" style="color:var(--ink-secondary);">' + esc(r.remark || "—") + '</td>'
@@ -1314,7 +1373,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
             ? '<span class="status status-rejected">已驳回</span>'
             : '<span class="status status-pending">待审核</span>';
         return '<tr>'
-          + '<td class="cell-primary" data-label="申请人"><div style="font-weight:600;">' + esc(q.user_name || q.gitee_login) + '</div><div class="sub-muted mono">@' + esc(q.gitee_login) + '</div></td>'
+          + '<td class="cell-primary" data-label="申请人"><div style="font-weight:600;">' + esc(q.user_name || q.gitee_login) + '<span class="provider-tag">' + esc(q.provider || "gitee") + '</span></div><div class="sub-muted mono">@' + esc(q.gitee_login) + '</div></td>'
           + '<td data-label="申请数量" class="mono">+' + q.amount + '</td>'
           + '<td data-label="理由" style="color:var(--ink-secondary);">' + esc(q.reason) + (q.admin_note ? '<div class="sub-muted">备注：' + esc(q.admin_note) + '</div>' : '') + '</td>'
           + '<td data-label="签到 / 已赠" class="mono">' + (q.checkin_days || 0) + ' 天 / +' + (q.bonus_domains || 0) + '</td>'
@@ -1339,7 +1398,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
         const autoTotal = state.config.default_max_domains + (u.bonus_domains || 0);
         const quotaText = u.max_domains === null ? autoTotal + " (含赠" + (u.bonus_domains || 0) + ")" : u.max_domains + " (手调)";
         return '<tr>'
-          + '<td class="cell-primary" data-label="Gitee 账号"><div style="font-weight:600;">' + esc(u.name || u.gitee_login) + '</div><div class="sub-muted mono">@' + esc(u.gitee_login) + '</div></td>'
+          + '<td class="cell-primary" data-label="Gitee 账号"><div style="font-weight:600;">' + esc(u.name || u.gitee_login) + '<span class="provider-tag">' + esc(u.provider || "gitee") + '</span></div><div class="sub-muted mono">@' + esc(u.gitee_login) + '</div></td>'
           + '<td data-label="已用 / 配额" class="mono">' + u.used_count + ' / ' + esc(quotaText) + '</td>'
           + '<td data-label="签到" class="mono">' + (u.checkin_days || 0) + ' 天</td>'
           + '<td data-label="状态">' + (u.is_banned ? '<span class="status status-rejected">已封禁</span>' : '<span class="status status-active">正常</span>') + '</td>'
@@ -1370,6 +1429,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
         $("userBar").classList.add("hidden");
         $("appView").classList.add("hidden");
         $("loginView").classList.remove("hidden");
+        renderLoginProviders();
         return;
       }
 
