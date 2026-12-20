@@ -17,23 +17,30 @@
 
 ---
 
-## 一键傻瓜式部署（推荐）
+## 傻瓜式可视化部署（最推荐，零命令行）
 
-只要本地有 **Node.js 18+**，新部署任意域名只需两行命令：
+只要电脑装有 **Node.js 18+**，下载/解压项目后：
+
+- **Windows**：直接**双击 `deploy.bat`**（自动绕开 PowerShell 执行策略报错！）
+- **macOS / Linux**：终端运行 `chmod +x deploy.sh && ./deploy.sh`
+
+脚本会自动安装依赖并在浏览器打开可视化部署向导 `http://127.0.0.1:4321`：
+1. **一键登录 Cloudflare**，自动列出你账号下的所有域名供下拉选择（自动识别 Zone ID）
+2. **勾选登录方式**（Gitee / GitHub / Discord，至少选 1 个），自动生成并可一键复制回调地址，附带跳转链接
+3. **点击「开始部署」**，实时查看日志：自动创建/复用 D1 数据库 → 初始化表结构 → 部署 Worker → 绑定域名 → 上传 Secrets
+4. 部署完成后直接点「打开站点」即可使用！
+
+---
+
+## 命令行交互式部署（备选）
 
 ```bash
+# Windows PowerShell 如遇 npm.ps1 拦截，请改用 npm.cmd
 npm install
 npm run quick-deploy
 ```
 
-交互式脚本 `scripts/deploy.mjs` 会自动帮你完成：
-1. 选择要启用的登录方式（Gitee / GitHub / Discord，**至少选 1 个**）
-2. 检查并引导登录 Cloudflare (`wrangler login`)
-3. 自动创建（或复用）D1 数据库并初始化 `schema.sql`
-4. 自动生成本地 `wrangler.toml`（已加入 `.gitignore`，不会误提交你的个人域名配置）
-5. 自动部署 Worker 并绑定自定义域名（如 `dns.example.com`）
-6. **自动识别 Zone ID**，并引导写入 Cloudflare Token 与已选平台的 OAuth 密钥
-7. 打印最终访问地址与各平台对应的回调地址
+交互式脚本 `scripts/deploy.mjs` 同样支持上述全部自动步骤。
 
 ---
 

@@ -4,6 +4,7 @@
   "private": true,
   "description": "Cloudflare Workers + D1 自助二级域名分发平台（支持 Gitee / GitHub / Discord OAuth）",
   "scripts": {
+    "gui-deploy": "node scripts/gui-deploy.mjs",
     "quick-deploy": "node scripts/deploy.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
