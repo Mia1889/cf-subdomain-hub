@@ -1,0 +1,45 @@
+name = "cf-gitee-subdomain"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+routes = [
+  { pattern = "dns.example.com", custom_domain = true }
+]
+
+# D1 数据库绑定（运行 npm run quick-deploy 会自动创建并填入 database_id）
+[[d1_databases]]
+binding = "DB"
+database_name = "subdomain-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+# 你的主域名（已在 Cloudflare 托管），不要带 https:// 或结尾斜杠
+ROOT_DOMAIN = "example.com"
+
+# 站点标题
+SITE_NAME = "二级域名分发平台"
+
+# 每个新用户默认拥有的二级域名额度
+MAX_DOMAINS_PER_USER = "1"
+
+# 累计签到多少天自动奖励 +1 额度
+CHECKIN_DAYS_FOR_BONUS = "15"
+
+# 是否需要管理员人工审核后才写入 Cloudflare DNS
+# "false" = 合规前缀提交后立即生效（敏感/保留前缀自动拦截）；"true" = 全部人工审核
+REQUIRE_APPROVAL = "false"
+
+# 管理员的 Gitee 用户名（login，区分大小写不敏感），多个用英文逗号分隔
+ADMIN_GITEE_LOGINS = "your_gitee_username"
+
+# 保留子域名前缀（精确匹配，禁止普通用户注册）
+RESERVED_PREFIXES = "www,api,admin,mail,smtp,pop,imap,ftp,ssh,cdn,static,assets,img,auth,login,dns,ns,ns1,ns2,blog,docs,status,m,wap,app,dev,test,staging,localhost,root,system,support,help,about,vip,shop,pay,web,cloud,panel,console,portal"
+
+# 敏感关键词黑名单（包含匹配，禁止普通用户注册，防仿冒/钓鱼/违规）
+SENSITIVE_KEYWORDS = "admin,root,login,signin,signup,verify,secure,account,password,passwd,oauth,sso,official,support,kefu,service,billing,invoice,wallet,crypto,btc,eth,usdt,bank,pay,alipay,wechat,weixin,tenpay,taobao,tmall,jd,pdd,baidu,tencent,alibaba,aliyun,bytedance,douyin,bilibili,xiaomi,huawei,google,apple,icloud,microsoft,office,github,gitee,gitlab,cloudflare,paypal,stripe,amazon,meta,facebook,openai,chatgpt,gov,police,china,cpc,casino,gamble,bet,lottery,porn,sex,xxx,nude,av,adult,drug,hack,phish,crack,spam"
+
+# 敏感信息请勿写在这里，运行 `npm run quick-deploy` 或 `npx wrangler secret put <NAME>` 设置：
+# - CF_API_TOKEN         (Cloudflare API Token，仅需目标域名 Zone:DNS:Edit 权限)
+# - CF_ZONE_ID           (Cloudflare 域名的 Zone ID，在域名概述页右侧可见)
+# - GITEE_CLIENT_ID      (Gitee OAuth 应用的 Client ID)
+# - GITEE_CLIENT_SECRET  (Gitee OAuth 应用的 Client Secret)

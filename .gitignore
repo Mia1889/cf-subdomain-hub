@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+dist/
+# Personal deployment config (keep out of Git; see wrangler.example.toml)
+wrangler.toml
