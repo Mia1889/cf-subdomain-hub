@@ -32,40 +32,55 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
   <meta name="theme-color" content="#18181b" />
   <style>
     :root {
-      --bg: #fafaf9;
+      --bg: #f7f7f5;
       --surface: #ffffff;
-      --surface-subtle: #f5f5f4;
-      --ink: #18181b;
+      --surface-subtle: #f4f4f2;
+      --ink: #141417;
       --ink-secondary: #52525b;
       --ink-muted: #71717a;
       --line: #e4e4e7;
       --line-strong: #d4d4d8;
       --accent: #18181b;
       --accent-hover: #27272a;
+      --brand-orange: #ea580c;
       --gitee: #c71d23;
       --gitee-hover: #a8181d;
       --ok: #15803d;
       --warn: #b45309;
       --err: #b91c1c;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 14px -6px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.03), 0 18px 40px -18px rgba(15, 23, 42, 0.14);
       --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     }
 
     * { box-sizing: border-box; }
-    html, body { height: 100%; }
+    html, body { min-height: 100%; }
     body {
       margin: 0;
       font-family: var(--sans);
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(234, 88, 12, 0.06), transparent 65%),
+        radial-gradient(#e4e4e0 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px;
+      background-attachment: fixed;
       color: var(--ink);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
     }
 
-    /* Top Header */
+    /* Sticky Translucent Header */
     .topbar {
-      background: var(--surface);
-      border-bottom: 1px solid var(--line);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(228, 228, 231, 0.85);
     }
     .topbar-inner {
       max-width: 1040px;
@@ -153,24 +168,28 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
 
     /* Main Container */
     .container {
+      width: 100%;
       max-width: 1040px;
       margin: 0 auto;
-      padding: 28px 20px 64px;
+      padding: 28px 20px 56px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
     }
 
     /* Login Split Hero */
     .hero {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 48px;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 52px;
       align-items: center;
-      padding: 56px 0 32px;
+      padding: 56px 0 40px;
     }
-    @media (max-width: 820px) {
+    @media (max-width: 840px) {
       .hero {
         grid-template-columns: 1fr;
         gap: 32px;
-        padding: 28px 0 16px;
+        padding: 24px 0 20px;
       }
       .brand-sep, .brand-domain { display: none; }
     }
@@ -181,56 +200,73 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       font-family: var(--mono);
       font-size: 12px;
       color: var(--ink-secondary);
-      margin-bottom: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 5px 11px;
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
     }
     .eyebrow-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
     }
     .hero h1 {
-      margin: 0 0 14px;
-      font-size: 36px;
+      margin: 0 0 16px;
+      font-size: 40px;
       line-height: 1.18;
-      letter-spacing: -0.03em;
-      font-weight: 700;
+      letter-spacing: -0.035em;
+      font-weight: 750;
       color: var(--ink);
     }
     @media (max-width: 520px) {
-      .hero h1 { font-size: 28px; }
+      .hero h1 { font-size: 30px; }
     }
     .hero-desc {
-      margin: 0 0 28px;
+      margin: 0 0 26px;
       font-size: 15px;
+      line-height: 1.65;
       color: var(--ink-secondary);
-      max-width: 440px;
+      max-width: 430px;
+    }
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      max-width: 340px;
     }
     .login-actions {
       display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 10px;
     }
     .login-note {
       font-size: 12px;
       color: var(--ink-muted);
+      text-align: center;
+      padding-top: 2px;
     }
     .hero-specs {
-      margin-top: 32px;
+      margin-top: 28px;
       padding-top: 20px;
-      border-top: 1px solid var(--line);
+      border-top: 1px solid rgba(228, 228, 231, 0.9);
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 16px;
     }
     @media (max-width: 520px) {
+      .login-card { max-width: none; }
       .hero-specs { grid-template-columns: 1fr; gap: 10px; }
     }
     .spec-label {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--ink-muted);
-      margin-bottom: 2px;
+      margin-bottom: 3px;
     }
     .spec-value {
       font-size: 13px;
@@ -243,13 +279,14 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
     .preview-panel {
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 10px;
+      border-radius: 14px;
       overflow: hidden;
+      box-shadow: var(--shadow-md);
     }
     .preview-head {
-      padding: 10px 14px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--line);
-      background: var(--surface-subtle);
+      background: linear-gradient(180deg, #fafaf9 0%, #f4f4f2 100%);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -257,26 +294,40 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       color: var(--ink-muted);
       font-family: var(--mono);
     }
+    .win-dots {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .win-dots i {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #d4d4d8;
+      display: block;
+    }
     .preview-body {
       padding: 6px 0;
     }
     .preview-row {
       display: grid;
-      grid-template-columns: 1.35fr 0.45fr 1fr;
-      gap: 8px;
-      padding: 10px 14px;
+      grid-template-columns: 1.35fr 0.52fr 1fr;
+      gap: 10px;
+      padding: 12px 16px;
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
       border-bottom: 1px solid #f4f4f5;
       align-items: center;
+      transition: background 0.14s;
     }
+    .preview-row:hover { background: #fafaf9; }
     .preview-row:last-child { border-bottom: none; }
     .preview-host { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .preview-type { color: var(--ink-secondary); }
     .preview-val { color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
     .preview-foot {
-      padding: 10px 14px;
+      padding: 11px 16px;
       border-top: 1px solid var(--line);
+      background: #fcfcfb;
       font-size: 12px;
       color: var(--ink-muted);
       display: flex;
@@ -317,17 +368,24 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       flex-direction: column;
       gap: 10px;
       width: 100%;
-      max-width: 280px;
     }
     .btn-provider {
       width: 100%;
-      height: 42px;
+      height: 44px;
       padding: 0 18px;
+      border-radius: 8px;
       font-size: 14px;
       font-weight: 500;
       color: #fff;
       justify-content: center;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      transition: transform 0.12s, background 0.12s, box-shadow 0.12s;
     }
+    .btn-provider:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.25);
+    }
+    .btn-provider:active { transform: translateY(0); }
     .btn-gitee {
       background: var(--gitee);
       border-color: var(--gitee);
@@ -400,9 +458,10 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       border: 1px solid var(--line);
-      border-radius: 8px;
+      border-radius: 12px;
       background: var(--surface);
-      margin-bottom: 24px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
       overflow: hidden;
     }
     @media (max-width: 640px) {
@@ -410,7 +469,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       .stat + .stat { border-left: none !important; border-top: 1px solid var(--line); }
     }
     .stat {
-      padding: 14px 18px;
+      padding: 16px 20px;
     }
     .stat + .stat { border-left: 1px solid var(--line); }
     .stat-label {
@@ -419,13 +478,13 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       margin-bottom: 4px;
     }
     .stat-value {
-      font-size: 18px;
-      font-weight: 600;
+      font-size: 19px;
+      font-weight: 650;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
       color: var(--ink);
     }
-    .stat-value.mono { font-family: var(--mono); font-size: 15px; }
+    .stat-value.mono { font-family: var(--mono); font-size: 15.5px; }
 
     /* Check-in & Quota Bar */
     .checkin-bar {
@@ -433,10 +492,11 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 14px 18px;
+      padding: 16px 20px;
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 8px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
       margin-bottom: 24px;
       flex-wrap: wrap;
     }
@@ -448,15 +508,24 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      margin-bottom: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 9px;
+      flex-wrap: wrap;
     }
-    .checkin-title .mono { color: var(--ink-muted); font-size: 12px; font-weight: 400; }
+    .checkin-title .mono {
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
     .progress-track {
       width: 100%;
-      max-width: 320px;
-      height: 6px;
+      max-width: 340px;
+      height: 7px;
       background: var(--surface-subtle);
       border-radius: 999px;
       overflow: hidden;
@@ -464,9 +533,9 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
     }
     .progress-fill {
       height: 100%;
-      background: var(--ink);
+      background: linear-gradient(90deg, #f59e0b, var(--brand-orange));
       border-radius: 999px;
-      transition: width 0.25s ease;
+      transition: width 0.3s ease;
     }
     .checkin-actions {
       display: flex;
@@ -521,12 +590,15 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
     .panel {
       background: var(--surface);
       border: 1px solid var(--line);
-      border-radius: 8px;
+      border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
       margin-bottom: 20px;
     }
     .panel-head {
-      padding: 14px 18px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--line);
+      background: #fcfcfb;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -540,7 +612,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       letter-spacing: -0.01em;
     }
     .panel-body {
-      padding: 18px;
+      padding: 20px;
     }
     .panel-note {
       font-size: 12px;
@@ -776,15 +848,20 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
 
     .type-tag {
       font-family: var(--mono);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       color: var(--ink-secondary);
       border: 1px solid var(--line);
       background: var(--surface-subtle);
-      padding: 2px 6px;
-      border-radius: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
       display: inline-block;
+      letter-spacing: 0.02em;
     }
+    .type-A { color: #1d4ed8; background: #eff6ff; border-color: #dbeafe; }
+    .type-AAAA { color: #4338ca; background: #eef2ff; border-color: #e0e7ff; }
+    .type-CNAME { color: #c2410c; background: #fff7ed; border-color: #ffedd5; }
+    .type-TXT { color: #3f3f46; background: #f4f4f5; border-color: #e4e4e7; }
     .actions {
       display: flex;
       gap: 6px;
@@ -820,9 +897,9 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
       font-size: 13px;
     }
     footer {
-      margin-top: 40px;
-      padding-top: 18px;
-      border-top: 1px solid var(--line);
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid rgba(228, 228, 231, 0.85);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -879,9 +956,11 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
           <p class="hero-desc">
             解析记录直接托管于 Cloudflare DNS。支持 A、AAAA、CNAME 与 TXT 记录，可使用站点已启用的第三方账号快速登录。
           </p>
-          <div class="login-actions">
-            <div class="login-providers" id="loginProviders"></div>
-            <span class="login-note">仅读取公开账号信息</span>
+          <div class="login-card">
+            <div class="login-actions">
+              <div class="login-providers" id="loginProviders"></div>
+              <span class="login-note">仅读取公开账号信息 · 安全 OAuth 授权</span>
+            </div>
           </div>
           <div class="hero-specs">
             <div>
@@ -901,28 +980,28 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
 
         <div class="preview-panel" aria-label="解析示例">
           <div class="preview-head">
-            <span>ZONE: ${safeDomain}</span>
-            <span>DNS RECORDS</span>
+            <span class="win-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>${safeDomain}</span>
           </div>
           <div class="preview-body">
             <div class="preview-row">
               <span class="preview-host">blog.${safeDomain}</span>
-              <span class="preview-type">CNAME</span>
+              <span><span class="type-tag type-CNAME">CNAME</span></span>
               <span class="preview-val">example.pages.dev</span>
             </div>
             <div class="preview-row">
               <span class="preview-host">home.${safeDomain}</span>
-              <span class="preview-type">A</span>
+              <span><span class="type-tag type-A">A</span></span>
               <span class="preview-val">203.0.113.10</span>
             </div>
             <div class="preview-row">
               <span class="preview-host">ipv6.${safeDomain}</span>
-              <span class="preview-type">AAAA</span>
+              <span><span class="type-tag type-AAAA">AAAA</span></span>
               <span class="preview-val">2001:db8::1</span>
             </div>
             <div class="preview-row">
               <span class="preview-host">verify.${safeDomain}</span>
-              <span class="preview-type">TXT</span>
+              <span><span class="type-tag type-TXT">TXT</span></span>
               <span class="preview-val">v=verify-token</span>
             </div>
           </div>
@@ -1311,7 +1390,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
           : (r.remark ? '<div class="sub-muted">' + esc(r.remark) + '</div>' : "");
         return '<tr>'
           + '<td class="cell-primary" data-label="域名"><div class="mono mono-nowrap" style="font-weight:600;">' + full + '</div>' + reason + '</td>'
-          + '<td data-label="类型"><span class="type-tag">' + esc(r.record_type) + '</span></td>'
+          + '<td data-label="类型"><span class="type-tag type-' + esc(r.record_type) + '">' + esc(r.record_type) + '</span></td>'
           + '<td data-label="记录值"><span class="mono mono-nowrap">' + esc(r.record_value) + '</span></td>'
           + '<td data-label="代理" style="color:var(--ink-muted);white-space:nowrap;">' + (r.record_type === "TXT" ? "—" : (r.proxied ? "已开启" : "仅 DNS")) + '</td>'
           + '<td data-label="状态">' + statusHtml(r.status) + '</td>'
@@ -1335,7 +1414,7 @@ export function renderHomePage(siteName: string, rootDomain: string): string {
         return '<tr>'
           + '<td class="cell-primary" data-label="域名"><div class="mono mono-nowrap" style="font-weight:600;">' + full + '</div><div class="sub-muted">' + esc(r.user_name || r.gitee_login) + ' (@' + esc(r.gitee_login) + ')<span class="provider-tag">' + esc(r.provider || "gitee") + '</span></div></td>'
           + '<td data-label="申请人" style="white-space:nowrap;">' + esc(r.user_name || r.gitee_login) + '</td>'
-          + '<td data-label="解析目标"><span class="type-tag">' + esc(r.record_type) + '</span> <span class="mono mono-nowrap">' + esc(r.record_value) + '</span>' + (r.proxied ? ' <span class="sub-muted">(代理)</span>' : '') + '</td>'
+          + '<td data-label="解析目标"><span class="type-tag type-' + esc(r.record_type) + '">' + esc(r.record_type) + '</span> <span class="mono mono-nowrap">' + esc(r.record_value) + '</span>' + (r.proxied ? ' <span class="sub-muted">(代理)</span>' : '') + '</td>'
           + '<td data-label="备注" style="color:var(--ink-secondary);">' + esc(r.remark || "—") + '</td>'
           + '<td data-label="状态">' + statusHtml(r.status) + '</td>'
           + '<td class="cell-actions" data-label="操作"><div class="actions">'

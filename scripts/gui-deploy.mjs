@@ -403,7 +403,7 @@ function renderHtml() {
             <div class="grid">
               <div class="c6"><label>Client ID</label><input id="giteeClientId" class="mono" type="text" placeholder="Gitee Client ID" /></div>
               <div class="c6"><label>Client Secret</label><input id="giteeClientSecret" class="mono" type="password" placeholder="Gitee Client Secret" /></div>
-              <div class="c12"><label>管理员 Gitee 用户名（多个用英文逗号分隔）</label><input id="adminGitee" class="mono" type="text" placeholder="例如 Mia1889" /></div>
+              <div class="c12"><label>管理员 Gitee 用户名（多个用英文逗号分隔）</label><input id="adminGitee" class="mono" type="text" placeholder="例如 your_gitee_name" /></div>
             </div>
           </div>
         </div>
