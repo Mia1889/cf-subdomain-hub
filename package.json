@@ -1,8 +1,8 @@
 {
-  "name": "cf-gitee-subdomain",
-  "version": "1.0.0",
+  "name": "cf-subdomain-hub",
+  "version": "1.1.0",
   "private": true,
-  "description": "Cloudflare Workers + D1 + Gitee OAuth 自助二级域名分发平台",
+  "description": "Cloudflare Workers + D1 自助二级域名分发平台（支持 Gitee / GitHub / Discord OAuth）",
   "scripts": {
     "quick-deploy": "node scripts/deploy.mjs",
     "dev": "wrangler dev",

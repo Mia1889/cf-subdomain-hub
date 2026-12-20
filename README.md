@@ -1,4 +1,4 @@
-# cf-gitee-subdomain
+# cf-subdomain-hub
 
 基于 **Cloudflare Workers + D1** 的零服务器二级域名自助分发平台，支持 **Gitee / GitHub / Discord** 多平台 OAuth 登录（每个平台均为可选，至少启用一个）。
 
